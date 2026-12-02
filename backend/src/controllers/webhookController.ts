@@ -11,6 +11,7 @@ type NormalizedInboundMessage = {
   mobile?: string;
   message?: string;
   messageId?: string;
+  messageTimestamp?: string;
   messageType?: string;
   location?: {
     latitude: number;
@@ -81,6 +82,7 @@ const normalizeMessages = (body: WhatsAppInboundPayload): NormalizedInboundMessa
       mobile: item.from,
       message: extractMessageText(item),
       messageId: item.id,
+      messageTimestamp: item.timestamp,
       messageType: item.type
     };
 
@@ -142,7 +144,7 @@ export const webhookController = {
     }
 
     for (const item of normalizedMessages) {
-      const { mobile, message, messageId, messageType, location, locationError } = item;
+      const { mobile, message, messageId, messageTimestamp, messageType, location, locationError } = item;
 
       if (!mobile) {
         logger.warn('Skipping inbound WhatsApp payload without mobile identifier', {
@@ -167,6 +169,7 @@ export const webhookController = {
           await messageQueue.enqueue({
             mobile,
             messageId,
+            ...(messageTimestamp ? { messageTimestamp } : {}),
             messageType,
             location: undefined,
             message: undefined
@@ -186,6 +189,7 @@ export const webhookController = {
         messageQueue.enqueue({
           mobile,
           messageId,
+          ...(messageTimestamp ? { messageTimestamp } : {}),
           messageType,
           location,
           message
@@ -222,7 +226,7 @@ export const webhookController = {
         continue;
       }
 
-      messageQueue.enqueue({ mobile, message, messageId });
+      messageQueue.enqueue({ mobile, message, messageId, ...(messageTimestamp ? { messageTimestamp } : {}) });
       inboundMessagesCounter.labels('shared', 'keyword-router').inc();
 
       logger.info('Inbound WhatsApp message enqueued', {

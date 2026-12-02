@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { createHmac } from 'crypto';
 import { prisma } from '../database/prisma';
 import { appService } from './appService';
 import { logger } from '../config/logger';
@@ -17,6 +18,7 @@ interface RouteResult {
 
 interface RoutingOptions {
   messageId?: string;
+  messageTimestamp?: string;
   messageType?: string;
   location?: InboundLocationPayload;
   beforeForward?: (appId: number, rateLimitRpm: number) => Promise<void>;
@@ -114,6 +116,12 @@ export const messageRouterService = {
   async resolveRouteApp(mobile: string, message: string) {
     const keyword = this.extractKeyword(message);
     const command = this.extractCommand(message);
+
+    const priorityKeywords = (process.env.PRIORITY_ROUTING_KEYWORDS ?? '').split(',').map((item) => this.normalizeKeyword(item));
+    if (keyword && priorityKeywords.includes(keyword)) {
+      const priorityApp = await appService.findByKeyword(keyword);
+      if (priorityApp) return { keyword, command, app: priorityApp, via: 'keyword' as const };
+    }
 
     const activeSession = await this.findActiveSession(mobile);
     if (activeSession?.app.sessionEnabled) {
@@ -233,6 +241,7 @@ export const messageRouterService = {
       keyword: resolution.keyword,
       command: resolution.command,
       messageId: options.messageId,
+      ...(options.messageTimestamp ? { messageTimestamp: options.messageTimestamp } : {}),
       routeMode: resolution.via,
       trigger: {
         keyword: resolution.keyword,
@@ -253,7 +262,20 @@ export const messageRouterService = {
         : {})
     };
 
-    const downstreamResponse = await axios.post(app.endpoint, payload, { timeout: 8000 });
+    const body = JSON.stringify(payload);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signingSecret = process.env.DOWNSTREAM_WEBHOOK_SECRET;
+    if (signingSecret && signingSecret.length < 32) throw new Error('DOWNSTREAM_WEBHOOK_SECRET must be at least 32 characters');
+    const signature = signingSecret
+      ? createHmac('sha256', signingSecret).update(`${timestamp}.${body}`).digest('hex')
+      : undefined;
+    const downstreamResponse = await axios.post(app.endpoint, body, {
+      timeout: 8000,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(signature ? { 'X-WhatsApp-Timestamp': timestamp, 'X-WhatsApp-Signature': signature } : {})
+      }
+    });
 
     logger.info('Message forwarded to app endpoint', {
       app: app.keyword,

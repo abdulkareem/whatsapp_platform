@@ -144,6 +144,23 @@ Example response:
 ### 3) Inbound webhook auto-routing by keyword
 Inbound text uses the **first token** as keyword (sanitized + uppercased). Remaining text is routed as `command`.
 
+To authenticate forwarded inbound messages, configure a random
+`DOWNSTREAM_WEBHOOK_SECRET` of at least 32 characters and share it securely with
+the receiving application. Forwarded JSON is signed with HMAC-SHA256 over
+`<unix-seconds>.<exact request body>`; the hexadecimal signature and timestamp
+are sent as `X-WhatsApp-Signature` and `X-WhatsApp-Timestamp`. Receivers must
+validate both the signature and timestamp. Configure Meta's
+`WHATSAPP_APP_SECRET` as well; when signing downstream requests, incoming Meta
+webhooks are rejected if that secret is absent. Do not share either secret in
+URLs or client-side code.
+
+When Meta supplies an inbound message ID and timestamp, the forwarded payload
+includes them as `messageId` and `messageTimestamp`.
+
+An active conversation normally takes precedence over keywords. Set
+`PRIORITY_ROUTING_KEYWORDS` to a comma-separated list (for example `SEND`) to
+route those registered keywords before an existing conversation session.
+
 Webhook example that routes to `ORDER` app:
 
 ```bash

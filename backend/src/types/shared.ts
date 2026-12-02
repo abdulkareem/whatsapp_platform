@@ -83,5 +83,6 @@ export interface WhatsAppInboundPayload {
     video?: { caption?: string };
     document?: { caption?: string };
     location?: WhatsAppLocation;
+    timestamp?: string;
   }>;
 }

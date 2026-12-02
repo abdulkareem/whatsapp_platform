@@ -42,7 +42,7 @@ test('receiveWebhook parses provider payload and enqueues each inbound message',
             {
               value: {
                 messages: [
-                  { from: '12025550199', text: { body: 'ORDER create invoice' }, id: 'mid1', type: 'text' },
+                  { from: '12025550199', text: { body: 'ORDER create invoice' }, id: 'mid1', type: 'text', timestamp: '1760000000' },
                   { from: '12025550200', text: { body: 'HELP reset pin' }, id: 'mid2', type: 'text' }
                 ]
               }
@@ -58,7 +58,7 @@ test('receiveWebhook parses provider payload and enqueues each inbound message',
 
   assert.equal(payload.status, 200);
   assert.deepEqual(enqueued, [
-    { mobile: '12025550199', message: 'ORDER create invoice', messageId: 'mid1' },
+    { mobile: '12025550199', message: 'ORDER create invoice', messageId: 'mid1', messageTimestamp: '1760000000' },
     { mobile: '12025550200', message: 'HELP reset pin', messageId: 'mid2' }
   ]);
 

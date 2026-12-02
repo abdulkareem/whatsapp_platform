@@ -32,6 +32,7 @@ const processJob = async () => {
   try {
     const routeResult = await messageRouterService.routeIncomingMessage(job.payload.mobile, job.payload.message ?? '', {
       messageId: job.payload.messageId,
+      messageTimestamp: job.payload.messageTimestamp,
       messageType: job.payload.messageType,
       location: job.payload.location,
       beforeForward: enforceAppRateLimit

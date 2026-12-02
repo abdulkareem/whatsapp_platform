@@ -11,6 +11,7 @@ export interface InboundMessageQueuePayload {
   mobile: string;
   message?: string;
   messageId?: string;
+  messageTimestamp?: string;
   messageType?: string;
   location?: InboundLocationPayload;
 }
