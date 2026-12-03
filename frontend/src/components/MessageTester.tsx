@@ -1,8 +1,19 @@
 import { useState } from 'react';
+import { api } from '../services/api';
 
 interface MessageTesterProps {
   onTest: (direction: 'inbound' | 'outbound', message: string) => void;
   onClose: () => void;
+}
+
+interface TestResult {
+  id: string;
+  direction: 'inbound' | 'outbound';
+  status: 'pending' | 'success' | 'error';
+  message: string;
+  response?: Record<string, unknown>;
+  error?: string;
+  timestamp: string;
 }
 
 export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
@@ -10,27 +21,140 @@ export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
   const [outboundMessage, setOutboundMessage] = useState('');
   const [inboundPhone, setInboundPhone] = useState('+1234567890');
   const [outboundPhone, setOutboundPhone] = useState('+1234567890');
+  const [countryCode, setCountryCode] = useState('+1');
+  const [results, setResults] = useState<TestResult[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const handleSendInbound = () => {
-    if (inboundMessage.trim()) {
-      onTest('inbound', inboundMessage);
+  const handleSendInbound = async () => {
+    if (!inboundMessage.trim()) return;
+
+    const testId = `test-${Date.now()}`;
+    const newResult: TestResult = {
+      id: testId,
+      direction: 'inbound',
+      status: 'pending',
+      message: inboundMessage,
+      timestamp: new Date().toISOString(),
+    };
+    
+    setResults((prev) => [newResult, ...prev]);
+    setLoading(true);
+
+    try {
+      // Simulate inbound webhook from WhatsApp
+      const response = await api.post('/webhook', {
+        object: 'whatsapp_business_account',
+        entry: [{
+          changes: [{
+            value: {
+              messages: [{
+                id: `wamid.TEST_${Date.now()}`,
+                type: 'text',
+                from: inboundPhone.replace(/\D/g, ''),
+                text: { body: inboundMessage },
+                timestamp: Math.floor(Date.now() / 1000)
+              }]
+            }
+          }]
+        }]
+      });
+
+      setResults((prev) =>
+        prev.map((r) =>
+          r.id === testId
+            ? {
+                ...r,
+                status: 'success',
+                response: response.data,
+              }
+            : r
+        )
+      );
+
       setInboundMessage('');
+      onTest('inbound', inboundMessage);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      setResults((prev) =>
+        prev.map((r) =>
+          r.id === testId
+            ? {
+                ...r,
+                status: 'error',
+                error: errorMessage,
+              }
+            : r
+        )
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleSendOutbound = () => {
-    if (outboundMessage.trim()) {
-      onTest('outbound', outboundMessage);
+  const handleSendOutbound = async () => {
+    if (!outboundMessage.trim()) return;
+
+    const testId = `test-${Date.now()}`;
+    const newResult: TestResult = {
+      id: testId,
+      direction: 'outbound',
+      status: 'pending',
+      message: outboundMessage,
+      timestamp: new Date().toISOString(),
+    };
+    
+    setResults((prev) => [newResult, ...prev]);
+    setLoading(true);
+
+    try {
+      // Send actual message via API
+      const response = await api.post('/api/messages/send', {
+        mobile: outboundPhone,
+        countryCode: countryCode,
+        message: outboundMessage,
+        type: 'text'
+      });
+
+      setResults((prev) =>
+        prev.map((r) =>
+          r.id === testId
+            ? {
+                ...r,
+                status: 'success',
+                response: response.data,
+              }
+            : r
+        )
+      );
+
       setOutboundMessage('');
+      onTest('outbound', outboundMessage);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      setResults((prev) =>
+        prev.map((r) =>
+          r.id === testId
+            ? {
+                ...r,
+                status: 'error',
+                error: errorMessage,
+              }
+            : r
+        )
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-screen overflow-y-auto">
+      <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-screen overflow-y-auto">
         {/* Header */}
-        <div className="sticky top-0 bg-blue-600 text-white px-6 py-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">📨 Message Tester</h2>
+        <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <span>📨</span> Message Tester & Debugger
+          </h2>
           <button
             onClick={onClose}
             className="text-white hover:text-gray-200 text-2xl"
@@ -42,25 +166,25 @@ export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
         {/* Content */}
         <div className="p-6 space-y-6">
           {/* Inbound Message Section */}
-          <div className="border rounded-lg p-4 bg-gray-50">
+          <div className="border rounded-lg p-4 bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
             <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <span>📩 Test Inbound Message</span>
-              <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
+              <span>📩</span> Test Inbound Message
+              <span className="text-xs bg-blue-200 text-blue-900 px-2 py-1 rounded font-normal">
                 Webhook Simulation
               </span>
             </h3>
 
-            <div className="space-y-3">
+            <div className="space-y-3 bg-white p-4 rounded-lg">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                   Sender Phone Number
                 </label>
                 <input
-                  type="text"
+                  type="tel"
                   value={inboundPhone}
                   onChange={(e) => setInboundPhone(e.target.value)}
                   placeholder="+1234567890"
-                  className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
@@ -73,46 +197,62 @@ export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
                   onChange={(e) => setInboundMessage(e.target.value)}
                   placeholder="Type a test message..."
                   rows={3}
-                  className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:border-blue-500 resize-none"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
                 />
               </div>
 
               <div className="flex gap-2">
                 <button
                   onClick={handleSendInbound}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                  disabled={loading || !inboundMessage.trim()}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all"
                 >
-                  Send Inbound Message
+                  {loading ? '⏳ Sending...' : '📨 Send Inbound'}
                 </button>
               </div>
 
-              <div className="p-3 bg-blue-100 border border-blue-200 rounded text-xs text-blue-800">
-                <strong>Note:</strong> This simulates a webhook payload from WhatsApp API as if a customer sent a message.
+              <div className="p-3 bg-blue-100 border border-blue-300 rounded text-xs text-blue-900">
+                <strong>How it works:</strong> This simulates a real WhatsApp message coming from a customer to test inbound routing and webhook processing.
               </div>
             </div>
           </div>
 
           {/* Outbound Message Section */}
-          <div className="border rounded-lg p-4 bg-gray-50">
+          <div className="border rounded-lg p-4 bg-gradient-to-br from-green-50 to-green-100 border-green-200">
             <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <span>📤 Test Outbound Message</span>
-              <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
+              <span>📤</span> Test Outbound Message
+              <span className="text-xs bg-green-200 text-green-900 px-2 py-1 rounded font-normal">
                 Send Test
               </span>
             </h3>
 
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Recipient Phone Number
-                </label>
-                <input
-                  type="text"
-                  value={outboundPhone}
-                  onChange={(e) => setOutboundPhone(e.target.value)}
-                  placeholder="+1234567890"
-                  className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:border-green-500"
-                />
+            <div className="space-y-3 bg-white p-4 rounded-lg">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Country Code
+                  </label>
+                  <input
+                    type="text"
+                    value={countryCode}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                    placeholder="+1"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Recipient Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={outboundPhone}
+                    onChange={(e) => setOutboundPhone(e.target.value)}
+                    placeholder="1234567890"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
               </div>
 
               <div>
@@ -124,30 +264,93 @@ export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
                   onChange={(e) => setOutboundMessage(e.target.value)}
                   placeholder="Type a test message to send..."
                   rows={3}
-                  className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:border-green-500 resize-none"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 resize-none"
                 />
               </div>
 
               <div className="flex gap-2">
                 <button
                   onClick={handleSendOutbound}
-                  className="flex-1 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                  disabled={loading || !outboundMessage.trim()}
+                  className="flex-1 bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all"
                 >
-                  Send Outbound Message
+                  {loading ? '⏳ Sending...' : '📤 Send Outbound'}
                 </button>
               </div>
 
-              <div className="p-3 bg-green-100 border border-green-200 rounded text-xs text-green-800">
-                <strong>Note:</strong> This sends an actual message via WhatsApp API to the recipient.
+              <div className="p-3 bg-green-100 border border-green-300 rounded text-xs text-green-900">
+                <strong>How it works:</strong> This sends an actual message via WhatsApp API to the specified phone number. Ensure the number is properly formatted.
               </div>
             </div>
           </div>
 
-          {/* API Endpoint Info */}
+          {/* Results Section */}
+          {results.length > 0 && (
+            <div className="border rounded-lg p-4 bg-gray-50">
+              <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                <span>📋</span> Test Results ({results.length})
+              </h4>
+
+              <div className="space-y-3 max-h-80 overflow-y-auto">
+                {results.map((result) => (
+                  <div
+                    key={result.id}
+                    className={`border rounded-lg p-3 ${
+                      result.status === 'success'
+                        ? 'bg-green-50 border-green-300'
+                        : result.status === 'error'
+                        ? 'bg-red-50 border-red-300'
+                        : 'bg-gray-100 border-gray-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <span>
+                          {result.status === 'success'
+                            ? '✅'
+                            : result.status === 'error'
+                            ? '❌'
+                            : '⏳'}
+                        </span>
+                        <span className="font-semibold text-sm">
+                          {result.direction === 'inbound' ? '📩 Inbound' : '📤 Outbound'} -{' '}
+                          {result.status.toUpperCase()}
+                        </span>
+                      </div>
+                      <span className="text-xs text-gray-500">
+                        {new Date(result.timestamp).toLocaleTimeString()}
+                      </span>
+                    </div>
+
+                    <p className="text-sm text-gray-700 mb-2">{result.message}</p>
+
+                    {result.error && (
+                      <div className="bg-red-100 border border-red-300 rounded p-2 text-xs text-red-800 font-mono">
+                        Error: {result.error}
+                      </div>
+                    )}
+
+                    {result.response && (
+                      <details className="text-xs text-gray-600">
+                        <summary className="cursor-pointer font-semibold hover:text-gray-900">
+                          View Response
+                        </summary>
+                        <pre className="mt-2 p-2 bg-gray-800 text-gray-100 rounded overflow-x-auto text-xs">
+                          {JSON.stringify(result.response, null, 2)}
+                        </pre>
+                      </details>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* API Info */}
           <div className="border-l-4 border-purple-500 bg-purple-50 p-4 rounded">
-            <h4 className="font-semibold text-purple-900 mb-2">API Endpoints</h4>
+            <h4 className="font-semibold text-purple-900 mb-2">📚 API Reference</h4>
             <div className="space-y-1 text-xs text-purple-800 font-mono">
-              <p>📩 Inbound: POST /api/webhook/inbound</p>
+              <p>📩 Inbound: POST /webhook</p>
               <p>📤 Outbound: POST /api/messages/send</p>
               <p>📊 Status: GET /api/messages/logs</p>
             </div>
@@ -158,7 +361,7 @@ export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
         <div className="border-t bg-gray-50 px-6 py-3 flex justify-end gap-3">
           <button
             onClick={onClose}
-            className="px-4 py-2 border rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100"
+            className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 transition-all"
           >
             Close
           </button>

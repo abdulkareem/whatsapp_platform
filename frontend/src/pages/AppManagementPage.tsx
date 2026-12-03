@@ -51,11 +51,7 @@ const toRoutingDraft = (app: AppRecord): AppRoutingDraft => ({
 
 const parsePositiveInteger = (value: string) => {
   const trimmedValue = value.trim();
-
-  if (!positiveIntegerPattern.test(trimmedValue)) {
-    return null;
-  }
-
+  if (!positiveIntegerPattern.test(trimmedValue)) return null;
   const parsedValue = Number(trimmedValue);
   return Number.isInteger(parsedValue) && parsedValue > 0 ? parsedValue : null;
 };
@@ -68,6 +64,8 @@ export default function AppManagementPage() {
   const [error, setError] = useState<string | null>(null);
   const [copiedApiKeyId, setCopiedApiKeyId] = useState<number | null>(null);
   const [busyAppId, setBusyAppId] = useState<number | null>(null);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [expandedAppId, setExpandedAppId] = useState<number | null>(null);
 
   const loadApps = async () => {
     const response = await api.get('/api/apps');
@@ -75,11 +73,9 @@ export default function AppManagementPage() {
     setApps(loadedApps);
     setRoutingDrafts((current) => {
       const nextDrafts: Record<number, AppRoutingDraft> = {};
-
       for (const app of loadedApps) {
         nextDrafts[app.id] = current[app.id] ?? toRoutingDraft(app);
       }
-
       return nextDrafts;
     });
   };
@@ -113,7 +109,6 @@ export default function AppManagementPage() {
 
     try {
       const token = auth.getToken();
-
       await api.post(
         '/api/apps',
         {
@@ -130,27 +125,25 @@ export default function AppManagementPage() {
         { headers: { 'X-ADMIN-TOKEN': token ?? '' } }
       );
 
-      setStatus('External app connected with routing configuration.');
+      setStatus('✅ External app connected successfully!');
       setForm(initialForm);
+      setShowCreateForm(false);
       await loadApps();
     } catch (error) {
       if (error instanceof AxiosError) {
         const statusCode = error.response?.status;
         const backendError = error.response?.data?.error;
-
         if (statusCode === 401 || statusCode === 403) {
           auth.clearToken();
-          setError('Admin session expired. Please login again and reconnect your app.');
+          setError('Admin session expired. Please login again.');
           return;
         }
-
         if (backendError) {
-          setError(`Failed to connect external app: ${backendError}`);
+          setError(`Failed to connect app: ${backendError}`);
           return;
         }
       }
-
-      setError('Failed to connect external app. Verify admin session and endpoint URL.');
+      setError('Failed to connect app. Verify endpoint URL and admin session.');
     }
   };
 
@@ -162,13 +155,8 @@ export default function AppManagementPage() {
     const sessionTimeoutMinutes = parsePositiveInteger(draft.sessionTimeoutMinutes);
     const rateLimitRpm = parsePositiveInteger(draft.rateLimitRpm);
 
-    if (!sessionTimeoutMinutes) {
-      setError(`Session timeout for ${app.name} must be a whole number greater than 0.`);
-      return;
-    }
-
-    if (!rateLimitRpm) {
-      setError(`Rate limit for ${app.name} must be a whole number greater than 0.`);
+    if (!sessionTimeoutMinutes || !rateLimitRpm) {
+      setError('Session timeout and rate limit must be valid numbers greater than 0.');
       return;
     }
 
@@ -187,40 +175,28 @@ export default function AppManagementPage() {
         { headers: { 'X-ADMIN-TOKEN': token ?? '' } }
       );
 
-      setStatus(`Updated routing config for ${app.name}.`);
+      setStatus(`✅ Routing config updated for ${app.name}.`);
       await loadApps();
     } catch (error) {
       if (error instanceof AxiosError) {
         const statusCode = error.response?.status;
-        const backendError = error.response?.data?.error;
-
         if (statusCode === 401 || statusCode === 403) {
           auth.clearToken();
-          setError('Admin session expired. Please login again and save the routing config.');
-          return;
-        }
-
-        if (backendError) {
-          setError(`Failed to update routing config for ${app.name}: ${backendError}`);
+          setError('Admin session expired.');
           return;
         }
       }
-
-      setError(`Failed to update routing config for ${app.name}. Check the session timeout, rate limit, and admin session.`);
+      setError(`Failed to update routing for ${app.name}.`);
     }
   };
 
   const copyApiKey = async (id: number, apiKey: string) => {
-    const backendEnvVariable = `APP_API_KEY=${apiKey}`;
-
     try {
-      await navigator.clipboard.writeText(backendEnvVariable);
+      await navigator.clipboard.writeText(apiKey);
       setCopiedApiKeyId(id);
-      setTimeout(() => {
-        setCopiedApiKeyId((current) => (current === id ? null : current));
-      }, 1500);
+      setTimeout(() => setCopiedApiKeyId(null), 1500);
     } catch {
-      setError('Unable to copy API key. Please copy manually.');
+      setError('Unable to copy API key.');
     }
   };
 
@@ -237,7 +213,7 @@ export default function AppManagementPage() {
         { headers: { 'X-ADMIN-TOKEN': token ?? '' } }
       );
 
-      setStatus(`${app.name} is now ${isActive ? 'active' : 'inactive'}.`);
+      setStatus(`✅ ${app.name} is now ${isActive ? 'active' : 'inactive'}.`);
       await loadApps();
     } catch {
       setError(`Failed to update status for ${app.name}.`);
@@ -247,7 +223,7 @@ export default function AppManagementPage() {
   };
 
   const deleteApp = async (app: AppRecord) => {
-    const confirmed = window.confirm(`Delete app \"${app.name}\" and revoke its API key?`);
+    const confirmed = window.confirm(`Delete app "${app.name}" and revoke its API key?`);
     if (!confirmed) return;
 
     setStatus(null);
@@ -260,7 +236,7 @@ export default function AppManagementPage() {
         headers: { 'X-ADMIN-TOKEN': token ?? '' }
       });
 
-      setStatus(`${app.name} and its API key were deleted.`);
+      setStatus(`✅ ${app.name} deleted successfully.`);
       await loadApps();
     } catch {
       setError(`Failed to delete ${app.name}.`);
@@ -270,7 +246,7 @@ export default function AppManagementPage() {
   };
 
   const rotateApiKey = async (app: AppRecord) => {
-    const confirmed = window.confirm(`Delete current API key for \"${app.name}\" and generate a new key?`);
+    const confirmed = window.confirm(`Generate a new API key for "${app.name}"?`);
     if (!confirmed) return;
 
     setStatus(null);
@@ -285,10 +261,10 @@ export default function AppManagementPage() {
         { headers: { 'X-ADMIN-TOKEN': token ?? '' } }
       );
 
-      setStatus(`Old API key removed and replaced for ${app.name}.`);
+      setStatus(`✅ New API key generated for ${app.name}.`);
       await loadApps();
     } catch {
-      setError(`Failed to replace API key for ${app.name}.`);
+      setError(`Failed to rotate API key for ${app.name}.`);
     } finally {
       setBusyAppId(null);
     }
@@ -308,101 +284,364 @@ export default function AppManagementPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="mb-2 text-2xl font-bold">App Management</h1>
-      </div>
-
-      <form className="rounded-lg border bg-white p-4" onSubmit={createApp}>
-        <div className="grid gap-4 md:grid-cols-2">
-          <input className="w-full rounded border px-3 py-2" onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="App Name" required value={form.name} />
-          <input className="w-full rounded border px-3 py-2 uppercase" maxLength={24} onChange={(e) => setForm((prev) => ({ ...prev, keyword: e.target.value.toUpperCase().replace(/\s+/g, '') }))} pattern="[A-Z0-9_]+" placeholder="Keyword" required value={form.keyword} />
-          <input className="w-full rounded border px-3 py-2 md:col-span-2" onChange={(e) => setForm((prev) => ({ ...prev, endpoint: e.target.value }))} placeholder="Endpoint" required type="url" value={form.endpoint} />
-          <input className="w-full rounded border px-3 py-2" min={1} onChange={(e) => setForm((prev) => ({ ...prev, rateLimitRpm: e.target.value }))} placeholder="Rate limit" required step={1} type="number" value={form.rateLimitRpm} />
-
-          <div className="space-y-2 rounded border p-3 md:col-span-2">
-            <h3 className="text-sm font-semibold">Routing Options</h3>
-            <label className="flex items-center gap-2"><input checked={form.sessionEnabled} onChange={(e) => setForm((prev) => ({ ...prev, sessionEnabled: e.target.checked }))} type="checkbox" />Enable Session Routing</label>
-            <label className="block">Session Timeout (minutes)
-              <input className="mt-1 w-full rounded border px-3 py-2" min={1} onChange={(e) => setForm((prev) => ({ ...prev, sessionTimeoutMinutes: e.target.value }))} type="number" value={form.sessionTimeoutMinutes} />
-            </label>
-            <label className="flex items-center gap-2"><input checked={form.keywordRequired} onChange={(e) => setForm((prev) => ({ ...prev, keywordRequired: e.target.checked }))} type="checkbox" />Require Keyword for Every Message</label>
-            <label className="flex items-center gap-2"><input checked={form.defaultApp} onChange={(e) => setForm((prev) => ({ ...prev, defaultApp: e.target.checked }))} type="checkbox" />Set as Default App</label>
-          </div>
-
-          <label className="md:col-span-2">Fallback Message
-            <textarea className="mt-1 w-full rounded border px-3 py-2" onChange={(e) => setForm((prev) => ({ ...prev, fallbackMessage: e.target.value }))} rows={3} value={form.fallbackMessage} />
-          </label>
-
-          <button className="w-full rounded bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:bg-slate-400 md:col-span-2" disabled={!canSubmit} type="submit">Connect App</button>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-4xl font-bold text-slate-900 mb-2">🚀 App Management</h1>
+          <p className="text-slate-600">Connect and configure external apps, manage routing logic, and control API access</p>
         </div>
-      </form>
 
-      {status ? <p className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{status}</p> : null}
-      {error ? <p className="rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p> : null}
+        {/* Status Messages */}
+        {status && (
+          <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
+            {status}
+          </div>
+        )}
+        {error && (
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800 flex items-center gap-2">
+            <span>⚠️</span>
+            {error}
+          </div>
+        )}
 
-      <div className="overflow-x-auto rounded-lg border bg-white">
-        <table className="min-w-full text-sm">
-          <thead className="bg-slate-100">
-            <tr><th className="p-3 text-left">Name</th><th className="p-3 text-left">Keyword</th><th className="p-3 text-left">Endpoint</th><th className="p-3 text-left">Routing</th><th className="p-3 text-left">API Key</th><th className="p-3 text-left">App Actions</th></tr>
-          </thead>
-          <tbody>
-            {apps.map((app) => (
-              <tr key={app.id} className="border-t align-top">
-                {(() => {
-                  const routingDraft = routingDrafts[app.id] ?? toRoutingDraft(app);
-                  const canSaveRouting =
-                    parsePositiveInteger(routingDraft.sessionTimeoutMinutes) !== null &&
-                    parsePositiveInteger(routingDraft.rateLimitRpm) !== null;
+        {/* Create App Form Card */}
+        {!showCreateForm ? (
+          <div className="mb-8">
+            <button
+              onClick={() => setShowCreateForm(true)}
+              className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-lg transition-all"
+            >
+              <span>➕</span> Connect New App
+            </button>
+          </div>
+        ) : (
+          <div className="mb-8 rounded-xl border border-slate-200 bg-white p-6 shadow-lg">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-slate-900">Connect External App</h2>
+              <button
+                onClick={() => setShowCreateForm(false)}
+                className="text-slate-500 hover:text-slate-700 text-2xl"
+              >
+                ✕
+              </button>
+            </div>
 
-                  return (
-                    <>
-                <td className="p-3">{app.name}</td>
-                <td className="p-3 font-semibold">{app.keyword}</td>
-                <td className="p-3 text-slate-700">{app.endpoint}</td>
-                <td className="space-y-2 p-3">
-                  <label className="flex items-center gap-1"><input checked={routingDraft.sessionEnabled} onChange={(e) => updateRoutingDraft(app.id, { sessionEnabled: e.target.checked })} type="checkbox" />Session</label>
-                  <label className="block text-xs text-slate-600">Allow sessions for this many minutes
-                    <input className="mt-1 w-full rounded border px-2 py-1" min={1} onChange={(e) => updateRoutingDraft(app.id, { sessionTimeoutMinutes: e.target.value })} step={1} type="number" value={routingDraft.sessionTimeoutMinutes} />
+            <form onSubmit={createApp} className="space-y-6">
+              <div className="grid gap-6 md:grid-cols-2">
+                {/* App Name */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">App Name</label>
+                  <input
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="e.g., Orders Service"
+                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                {/* Keyword */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Keyword (Trigger)</label>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    pattern="[A-Z0-9_]+"
+                    value={form.keyword}
+                    onChange={(e) => setForm({ ...form, keyword: e.target.value.toUpperCase().replace(/\s+/g, '') })}
+                    placeholder="ORDER, INVOICE, etc."
+                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase"
+                    required
+                  />
+                </div>
+
+                {/* Endpoint URL */}
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Webhook Endpoint URL</label>
+                  <input
+                    type="url"
+                    value={form.endpoint}
+                    onChange={(e) => setForm({ ...form, endpoint: e.target.value })}
+                    placeholder="https://your-app.com/webhook"
+                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                {/* Rate Limit */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Rate Limit (req/min)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={form.rateLimitRpm}
+                    onChange={(e) => setForm({ ...form, rateLimitRpm: e.target.value })}
+                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                {/* Session Timeout */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Session Timeout (minutes)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={form.sessionTimeoutMinutes}
+                    onChange={(e) => setForm({ ...form, sessionTimeoutMinutes: e.target.value })}
+                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Routing Options */}
+              <div className="border-t pt-6">
+                <h3 className="text-sm font-bold text-slate-900 mb-4">Routing Configuration</h3>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <label className="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.sessionEnabled}
+                      onChange={(e) => setForm({ ...form, sessionEnabled: e.target.checked })}
+                      className="w-5 h-5 text-blue-600"
+                    />
+                    <span className="font-medium text-slate-700">Enable Session Routing</span>
                   </label>
-                  <label className="flex items-center gap-1"><input checked={routingDraft.keywordRequired} onChange={(e) => updateRoutingDraft(app.id, { keywordRequired: e.target.checked })} type="checkbox" />Require keyword</label>
-                  <label className="flex items-center gap-1"><input checked={routingDraft.defaultApp} onChange={(e) => updateRoutingDraft(app.id, { defaultApp: e.target.checked })} type="checkbox" />Default</label>
-                  <label className="block text-xs text-slate-600">Rate limit (requests/minute)
-                    <input className="mt-1 w-full rounded border px-2 py-1" min={1} onChange={(e) => updateRoutingDraft(app.id, { rateLimitRpm: e.target.value })} step={1} type="number" value={routingDraft.rateLimitRpm} />
+
+                  <label className="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.keywordRequired}
+                      onChange={(e) => setForm({ ...form, keywordRequired: e.target.checked })}
+                      className="w-5 h-5 text-blue-600"
+                    />
+                    <span className="font-medium text-slate-700">Require Keyword</span>
                   </label>
-                  <textarea className="w-full rounded border px-2 py-1" onChange={(e) => updateRoutingDraft(app.id, { fallbackMessage: e.target.value })} rows={2} value={routingDraft.fallbackMessage} />
-                  <button className="rounded border px-2 py-1 disabled:cursor-not-allowed disabled:opacity-50" disabled={!canSaveRouting} onClick={() => void updateRoutingConfig(app)} type="button">Save Routing</button>
-                </td>
-                <td className="p-3">
-                  <div className="mb-2 flex items-center gap-2">
-                    <code className="max-w-[180px] truncate rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">{`APP_API_KEY=${app.apiKey}`}</code>
-                    <button className="rounded border px-2 py-1 text-xs" onClick={() => void copyApiKey(app.id, app.apiKey)} type="button">{copiedApiKeyId === app.id ? 'Copied' : 'Copy'}</button>
+
+                  <label className="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.defaultApp}
+                      onChange={(e) => setForm({ ...form, defaultApp: e.target.checked })}
+                      className="w-5 h-5 text-blue-600"
+                    />
+                    <span className="font-medium text-slate-700">Set as Default App</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Fallback Message */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">Fallback Message (Optional)</label>
+                <textarea
+                  value={form.fallbackMessage}
+                  onChange={(e) => setForm({ ...form, fallbackMessage: e.target.value })}
+                  placeholder="Message sent if routing fails..."
+                  rows={3}
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                />
+              </div>
+
+              {/* Submit Button */}
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  disabled={!canSubmit}
+                  className="flex-1 px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white font-semibold rounded-lg transition-all"
+                >
+                  Connect App
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateForm(false)}
+                  className="px-6 py-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold rounded-lg transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Apps Grid */}
+        <div className="space-y-4">
+          {apps.length === 0 ? (
+            <div className="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-12 text-center">
+              <p className="text-slate-600 text-lg">No apps connected yet. Create one to get started!</p>
+            </div>
+          ) : (
+            apps.map((app) => {
+              const routingDraft = routingDrafts[app.id] ?? toRoutingDraft(app);
+              const canSaveRouting =
+                parsePositiveInteger(routingDraft.sessionTimeoutMinutes) !== null &&
+                parsePositiveInteger(routingDraft.rateLimitRpm) !== null;
+              const isExpanded = expandedAppId === app.id;
+
+              return (
+                <div
+                  key={app.id}
+                  className="rounded-xl border border-slate-200 bg-white shadow-md hover:shadow-lg transition-all overflow-hidden"
+                >
+                  {/* Card Header */}
+                  <div
+                    className="p-6 cursor-pointer hover:bg-slate-50 flex items-center justify-between"
+                    onClick={() => setExpandedAppId(isExpanded ? null : app.id)}
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className={`w-3 h-3 rounded-full ${app.isActive ? 'bg-green-500' : 'bg-red-500'}`}></div>
+                        <h3 className="text-xl font-bold text-slate-900">{app.name}</h3>
+                        <span className="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-semibold rounded-full">
+                          {app.keyword}
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-600 font-mono">{app.endpoint}</p>
+                    </div>
+                    <span className="text-2xl text-slate-400">{isExpanded ? '▼' : '▶'}</span>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button className="rounded border px-2 py-1 text-xs" disabled={busyAppId === app.id} onClick={() => void toggleAppStatus(app, !app.isActive)} type="button">
-                      {app.isActive ? 'Deactivate API Key' : 'Activate API Key'}
-                    </button>
-                    <button className="rounded border border-rose-300 px-2 py-1 text-xs text-rose-700" disabled={busyAppId === app.id} onClick={() => void rotateApiKey(app)} type="button">
-                      Delete API Key
-                    </button>
-                  </div>
-                </td>
-                <td className="space-y-2 p-3">
-                  <p className="text-xs font-semibold text-slate-600">Status: {app.isActive ? 'Active' : 'Inactive'}</p>
-                  <button className="w-full rounded border px-2 py-1 text-xs" disabled={busyAppId === app.id} onClick={() => void toggleAppStatus(app, !app.isActive)} type="button">
-                    {app.isActive ? 'Deactivate App' : 'Activate App'}
-                  </button>
-                  <button className="w-full rounded border border-rose-300 px-2 py-1 text-xs text-rose-700" disabled={busyAppId === app.id} onClick={() => void deleteApp(app)} type="button">
-                    Delete App
-                  </button>
-                </td>
-                    </>
-                  );
-                })()}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+                  {/* Expanded Content */}
+                  {isExpanded && (
+                    <div className="border-t border-slate-200 p-6 space-y-6 bg-slate-50">
+                      {/* API Key Section */}
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 mb-3">API Key</h4>
+                        <div className="flex items-center gap-2 bg-slate-800 text-slate-100 p-3 rounded-lg font-mono text-xs">
+                          <span className="flex-1 truncate">{app.apiKey}</span>
+                          <button
+                            onClick={() => void copyApiKey(app.id, app.apiKey)}
+                            className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold transition-all"
+                          >
+                            {copiedApiKeyId === app.id ? '✓ Copied' : 'Copy'}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Routing Configuration */}
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 mb-4">Routing Configuration</h4>
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <label className="flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-lg hover:border-blue-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={routingDraft.sessionEnabled}
+                              onChange={(e) => updateRoutingDraft(app.id, { sessionEnabled: e.target.checked })}
+                              className="w-5 h-5 text-blue-600"
+                            />
+                            <div>
+                              <div className="font-medium text-slate-700">Session Routing</div>
+                              <div className="text-xs text-slate-500">Enable stateful conversations</div>
+                            </div>
+                          </label>
+
+                          <label className="flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-lg hover:border-blue-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={routingDraft.keywordRequired}
+                              onChange={(e) => updateRoutingDraft(app.id, { keywordRequired: e.target.checked })}
+                              className="w-5 h-5 text-blue-600"
+                            />
+                            <div>
+                              <div className="font-medium text-slate-700">Require Keyword</div>
+                              <div className="text-xs text-slate-500">Message must start with keyword</div>
+                            </div>
+                          </label>
+
+                          <label className="flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-lg hover:border-blue-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={routingDraft.defaultApp}
+                              onChange={(e) => updateRoutingDraft(app.id, { defaultApp: e.target.checked })}
+                              className="w-5 h-5 text-blue-600"
+                            />
+                            <div>
+                              <div className="font-medium text-slate-700">Default App</div>
+                              <div className="text-xs text-slate-500">Fallback for unmatched keywords</div>
+                            </div>
+                          </label>
+
+                          {/* Session Timeout */}
+                          <div className="bg-white border border-slate-200 p-3 rounded-lg">
+                            <label className="text-xs font-semibold text-slate-700 block mb-2">Session Timeout (min)</label>
+                            <input
+                              type="number"
+                              min={1}
+                              value={routingDraft.sessionTimeoutMinutes}
+                              onChange={(e) => updateRoutingDraft(app.id, { sessionTimeoutMinutes: e.target.value })}
+                              className="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          {/* Rate Limit */}
+                          <div className="bg-white border border-slate-200 p-3 rounded-lg">
+                            <label className="text-xs font-semibold text-slate-700 block mb-2">Rate Limit (req/min)</label>
+                            <input
+                              type="number"
+                              min={1}
+                              value={routingDraft.rateLimitRpm}
+                              onChange={(e) => updateRoutingDraft(app.id, { rateLimitRpm: e.target.value })}
+                              className="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Fallback Message */}
+                      <div>
+                        <label className="text-xs font-semibold text-slate-700 block mb-2">Fallback Message</label>
+                        <textarea
+                          value={routingDraft.fallbackMessage}
+                          onChange={(e) => updateRoutingDraft(app.id, { fallbackMessage: e.target.value })}
+                          rows={2}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                        />
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="flex flex-wrap gap-3 pt-4 border-t border-slate-200">
+                        <button
+                          onClick={() => void updateRoutingConfig(app)}
+                          disabled={!canSaveRouting}
+                          className="px-6 py-2 bg-green-600 hover:bg-green-700 disabled:bg-slate-400 text-white font-semibold rounded-lg transition-all"
+                        >
+                          ✓ Save Routing
+                        </button>
+                        <button
+                          onClick={() => void toggleAppStatus(app, !app.isActive)}
+                          disabled={busyAppId === app.id}
+                          className={`px-6 py-2 font-semibold rounded-lg transition-all ${
+                            app.isActive
+                              ? 'bg-orange-600 hover:bg-orange-700 text-white'
+                              : 'bg-blue-600 hover:bg-blue-700 text-white'
+                          } disabled:bg-slate-400`}
+                        >
+                          {app.isActive ? '⊗ Deactivate' : '✓ Activate'}
+                        </button>
+                        <button
+                          onClick={() => void rotateApiKey(app)}
+                          disabled={busyAppId === app.id}
+                          className="px-6 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-400 text-white font-semibold rounded-lg transition-all"
+                        >
+                          🔄 Rotate Key
+                        </button>
+                        <button
+                          onClick={() => void deleteApp(app)}
+                          disabled={busyAppId === app.id}
+                          className="px-6 py-2 bg-red-600 hover:bg-red-700 disabled:bg-slate-400 text-white font-semibold rounded-lg transition-all"
+                        >
+                          🗑️ Delete
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </div>
   );
