@@ -6,6 +6,7 @@ interface MessageTesterProps {
   onClose: () => void;
   appId?: number;
   appKeyword?: string;
+  appApiKey?: string;
 }
 
 interface TestResult {
@@ -18,14 +19,16 @@ interface TestResult {
   timestamp: string;
 }
 
-export default function MessageTester({ onTest, onClose, appId, appKeyword }: MessageTesterProps) {
+export default function MessageTester({ onTest, onClose, appId, appKeyword, appApiKey }: MessageTesterProps) {
   const [inboundMessage, setInboundMessage] = useState('');
   const [outboundMessage, setOutboundMessage] = useState('');
   const [inboundPhone, setInboundPhone] = useState('+1234567890');
   const [outboundPhone, setOutboundPhone] = useState('+1234567890');
   const [countryCode, setCountryCode] = useState('+1');
+  const [apiKey, setApiKey] = useState(appApiKey || '');
   const [results, setResults] = useState<TestResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [showApiKeySection, setShowApiKeySection] = useState(false);
 
   const handleSendInbound = async () => {
     if (!inboundMessage.trim()) return;
@@ -47,12 +50,17 @@ export default function MessageTester({ onTest, onClose, appId, appKeyword }: Me
       
       if (appId) {
         // Use test endpoint when app ID is provided
+        const headers: Record<string, string> = {};
+        if (apiKey) {
+          headers['X-APP-KEY'] = apiKey;
+        }
+        
         response = await api.post('/api/test/inbound', {
           appId,
           mobile: inboundPhone,
           countryCode: countryCode,
           message: inboundMessage
-        });
+        }, { headers });
       } else {
         // Legacy: Send direct webhook
         response = await api.post('/webhook', {
@@ -138,20 +146,30 @@ export default function MessageTester({ onTest, onClose, appId, appKeyword }: Me
       
       if (appId) {
         // Use test endpoint when app ID is provided
+        const headers: Record<string, string> = {};
+        if (apiKey) {
+          headers['X-APP-KEY'] = apiKey;
+        }
+        
         response = await api.post('/api/test/outbound', {
           appId,
           mobile: outboundPhone,
           countryCode: countryCode,
           message: outboundMessage
-        });
+        }, { headers });
       } else {
         // Legacy: Send via authenticated API (requires X-APP-KEY header)
+        const headers: Record<string, string> = {};
+        if (apiKey) {
+          headers['X-APP-KEY'] = apiKey;
+        }
+        
         response = await api.post('/api/messages/send', {
           mobile: outboundPhone,
           countryCode: countryCode,
           message: outboundMessage,
           type: 'text'
-        });
+        }, { headers });
       }
 
       setResults((prev) =>
@@ -222,6 +240,54 @@ export default function MessageTester({ onTest, onClose, appId, appKeyword }: Me
 
         {/* Content */}
         <div className="p-6 space-y-6">
+          {/* API Key Configuration Section */}
+          <div className="border rounded-lg bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+            <button
+              onClick={() => setShowApiKeySection(!showApiKeySection)}
+              className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-purple-200 transition-colors"
+            >
+              <span className="font-semibold text-gray-900 flex items-center gap-2">
+                <span>🔑</span> API Key Configuration
+                <span className="text-xs bg-purple-200 text-purple-900 px-2 py-1 rounded font-normal">
+                  {apiKey ? 'Configured' : 'Optional'}
+                </span>
+              </span>
+              <span className="text-lg">{showApiKeySection ? '▼' : '▶'}</span>
+            </button>
+            
+            {showApiKeySection && (
+              <div className="p-4 border-t border-purple-200 bg-white">
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      App API Key (X-APP-KEY)
+                    </label>
+                    <input
+                      type="password"
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                      placeholder="Enter API key to test with specific app credentials"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                    <p className="text-xs text-gray-600 mt-2">
+                      💡 Tip: Get your API key from the app settings. Use this to test messages with specific app credentials.
+                    </p>
+                  </div>
+
+                  <div className="bg-purple-50 p-3 rounded text-sm text-gray-700 border border-purple-200">
+                    <p className="font-semibold mb-2">📖 How to use API Keys:</p>
+                    <ul className="space-y-1 text-xs">
+                      <li>• <strong>For Testing:</strong> Enter your app's API key to test sending/receiving with that app's credentials</li>
+                      <li>• <strong>For Integration:</strong> Other apps can send messages to your app by including X-APP-KEY header</li>
+                      <li>• <strong>Examples:</strong> header 'X-APP-KEY: your_api_key_here'</li>
+                      <li>• <strong>Share Key:</strong> Copy your API key to share with other apps for integration</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Inbound Message Section */}
           <div className="border rounded-lg p-4 bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
             <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">

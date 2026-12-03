@@ -69,6 +69,7 @@ export default function AppManagementPage() {
   const [expandedAppId, setExpandedAppId] = useState<number | null>(null);
   const [testerAppId, setTesterAppId] = useState<number | null>(null);
   const [testerAppKeyword, setTesterAppKeyword] = useState<string | null>(null);
+  const [testerAppApiKey, setTesterAppApiKey] = useState<string | null>(null);
 
   const loadApps = async () => {
     const response = await api.get('/api/apps');
@@ -616,6 +617,7 @@ export default function AppManagementPage() {
                           onClick={() => {
                             setTesterAppId(app.id);
                             setTesterAppKeyword(app.keyword);
+                            setTesterAppApiKey(app.apiKey);
                           }}
                           className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition-all"
                         >
@@ -661,12 +663,14 @@ export default function AppManagementPage() {
         <MessageTester
           appId={testerAppId}
           appKeyword={testerAppKeyword ?? undefined}
+          appApiKey={testerAppApiKey ?? undefined}
           onTest={() => {
             // Reload messages after test
           }}
           onClose={() => {
             setTesterAppId(null);
             setTesterAppKeyword(null);
+            setTesterAppApiKey(null);
           }}
         />
       )}

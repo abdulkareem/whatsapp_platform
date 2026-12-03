@@ -5,6 +5,7 @@ import { whatsappService } from '../services/whatsappService';
 import { messageRouterService } from '../services/messageRouterService';
 import { normalizePhone } from '../utils/phoneFormatter';
 import { logger } from '../config/logger';
+import { appService } from '../services/appService';
 
 const testInboundMessageSchema = z.object({
   appId: z.coerce.number().int().positive(),
@@ -38,6 +39,20 @@ export const testController = {
     const app = await prisma.app.findUnique({ where: { id: appId } });
     if (!app) {
       return res.status(404).json({ error: 'App not found' });
+    }
+
+    // Validate API key if provided
+    const apiKey = req.header('X-APP-KEY') || req.header('APP_API_KEY') || req.header('X-API-KEY');
+    if (apiKey) {
+      const validatedApp = await appService.findByApiKey(apiKey);
+      if (!validatedApp || !validatedApp.isActive) {
+        return res.status(403).json({ error: 'Invalid or inactive API key' });
+      }
+      logger.info('Test inbound message with API key validation', { 
+        appId, 
+        providedAppId: validatedApp.id,
+        apiKeyApp: validatedApp.keyword 
+      });
     }
 
     try {
@@ -125,6 +140,20 @@ export const testController = {
     const app = await prisma.app.findUnique({ where: { id: appId } });
     if (!app) {
       return res.status(404).json({ error: 'App not found' });
+    }
+
+    // Validate API key if provided
+    const apiKey = req.header('X-APP-KEY') || req.header('APP_API_KEY') || req.header('X-API-KEY');
+    if (apiKey) {
+      const validatedApp = await appService.findByApiKey(apiKey);
+      if (!validatedApp || !validatedApp.isActive) {
+        return res.status(403).json({ error: 'Invalid or inactive API key' });
+      }
+      logger.info('Test outbound message with API key validation', { 
+        appId, 
+        providedAppId: validatedApp.id,
+        apiKeyApp: validatedApp.keyword 
+      });
     }
 
     try {
