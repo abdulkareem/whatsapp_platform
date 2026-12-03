@@ -3,6 +3,7 @@ import { AxiosError } from 'axios';
 import { api } from '../services/api';
 import { auth } from '../services/auth';
 import MessageTester from '../components/MessageTester';
+import AppConnectionDetails from '../components/AppConnectionDetails';
 import type { AppRecord } from '../types/shared';
 
 interface AppFormState {
@@ -70,6 +71,10 @@ export default function AppManagementPage() {
   const [testerAppId, setTesterAppId] = useState<number | null>(null);
   const [testerAppKeyword, setTesterAppKeyword] = useState<string | null>(null);
   const [testerAppApiKey, setTesterAppApiKey] = useState<string | null>(null);
+  const [showConnectionDetails, setShowConnectionDetails] = useState<number | null>(null);
+
+  const gatewayBaseUrl = window.location.origin;
+  const webhookBaseUrl = window.location.origin;
 
   const loadApps = async () => {
     const response = await api.get('/api/apps');
@@ -550,6 +555,28 @@ export default function AppManagementPage() {
                         </div>
                       </div>
 
+                      {/* Connection Details Section */}
+                      {showConnectionDetails === app.id ? (
+                        <div className="bg-white border-t-4 border-blue-500 rounded-lg p-6">
+                          <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                              🔌 Connection & Integration Details
+                            </h3>
+                            <button
+                              onClick={() => setShowConnectionDetails(null)}
+                              className="text-slate-500 hover:text-slate-700 text-2xl"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <AppConnectionDetails
+                            app={app}
+                            gatewayBaseUrl={gatewayBaseUrl}
+                            webhookBaseUrl={webhookBaseUrl}
+                          />
+                        </div>
+                      ) : null}
+
                       {/* Routing Configuration */}
                       <div>
                         <h4 className="text-sm font-bold text-slate-900 mb-4">Routing Configuration</h4>
@@ -638,6 +665,12 @@ export default function AppManagementPage() {
                           className="px-6 py-2 bg-green-600 hover:bg-green-700 disabled:bg-slate-400 text-white font-semibold rounded-lg transition-all"
                         >
                           ✓ Save Routing
+                        </button>
+                        <button
+                          onClick={() => setShowConnectionDetails(showConnectionDetails === app.id ? null : app.id)}
+                          className="px-6 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-lg transition-all"
+                        >
+                          🔌 Connection Details
                         </button>
                         <button
                           onClick={() => {

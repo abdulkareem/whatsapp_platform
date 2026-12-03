@@ -11,6 +11,8 @@ export interface AppRecord {
   keywordRequired: boolean;
   defaultApp: boolean;
   fallbackMessage?: string | null;
+  slug?: string | null;
+  webhookPath?: string | null;
 }
 
 export interface MessageLog {
