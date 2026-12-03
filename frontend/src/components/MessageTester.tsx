@@ -88,7 +88,20 @@ export default function MessageTester({ onTest, onClose, appId, appKeyword }: Me
       setInboundMessage('');
       onTest('inbound', inboundMessage);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      let errorMessage = 'Unknown error';
+      
+      if (error instanceof Error) {
+        // Try to get error details from axios response
+        const axiosError = error as any;
+        if (axiosError.response?.data?.details) {
+          errorMessage = axiosError.response.data.details;
+        } else if (axiosError.response?.data?.error) {
+          errorMessage = axiosError.response.data.error;
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
       setResults((prev) =>
         prev.map((r) =>
           r.id === testId
@@ -156,7 +169,20 @@ export default function MessageTester({ onTest, onClose, appId, appKeyword }: Me
       setOutboundMessage('');
       onTest('outbound', outboundMessage);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      let errorMessage = 'Unknown error';
+      
+      if (error instanceof Error) {
+        // Try to get error details from axios response
+        const axiosError = error as any;
+        if (axiosError.response?.data?.details) {
+          errorMessage = axiosError.response.data.details;
+        } else if (axiosError.response?.data?.error) {
+          errorMessage = axiosError.response.data.error;
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
       setResults((prev) =>
         prev.map((r) =>
           r.id === testId

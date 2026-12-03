@@ -69,7 +69,23 @@ export const testController = {
         route: routeResult
       });
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      let errorMessage = 'Unknown error';
+      
+      if (error && typeof error === 'object') {
+        const axiosError = error as any;
+        
+        // Try to get detailed error from response
+        if (axiosError.response?.data?.message) {
+          errorMessage = axiosError.response.data.message;
+        } else if (axiosError.response?.data?.error) {
+          errorMessage = axiosError.response.data.error;
+        } else if (axiosError.message) {
+          errorMessage = axiosError.message;
+        } else if (error instanceof Error) {
+          errorMessage = error.message;
+        }
+      }
+      
       logger.error('Test inbound message failed', {
         appId,
         mobile: normalized,
@@ -132,11 +148,33 @@ export const testController = {
         provider
       });
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      let errorMessage = 'Unknown error';
+      let errorDetails = '';
+
+      if (error && typeof error === 'object') {
+        const axiosError = error as any;
+        
+        // Try to get detailed error from WhatsApp API response
+        if (axiosError.response?.data) {
+          const errorData = axiosError.response.data;
+          if (errorData.error?.message) {
+            errorMessage = errorData.error.message;
+            errorDetails = JSON.stringify(errorData.error);
+          } else {
+            errorMessage = JSON.stringify(errorData);
+          }
+        } else if (axiosError.message) {
+          errorMessage = axiosError.message;
+        } else if (error instanceof Error) {
+          errorMessage = error.message;
+        }
+      }
+
       logger.error('Test outbound message failed', {
         appId,
         mobile: normalized,
-        error: errorMessage
+        error: errorMessage,
+        details: errorDetails
       });
 
       // Log the failed message
