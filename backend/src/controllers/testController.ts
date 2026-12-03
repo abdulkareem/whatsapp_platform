@@ -74,11 +74,20 @@ export const testController = {
       if (error && typeof error === 'object') {
         const axiosError = error as any;
         
-        // Try to get detailed error from response
-        if (axiosError.response?.data?.message) {
-          errorMessage = axiosError.response.data.message;
-        } else if (axiosError.response?.data?.error) {
-          errorMessage = axiosError.response.data.error;
+        // Handle axios error response
+        if (axiosError.response?.data) {
+          const errorData = axiosError.response.data;
+          if (typeof errorData === 'string') {
+            errorMessage = errorData;
+          } else if (errorData.error?.message) {
+            errorMessage = errorData.error.message;
+          } else if (errorData.error) {
+            errorMessage = typeof errorData.error === 'string' ? errorData.error : JSON.stringify(errorData.error);
+          } else if (errorData.message) {
+            errorMessage = errorData.message;
+          } else {
+            errorMessage = JSON.stringify(errorData);
+          }
         } else if (axiosError.message) {
           errorMessage = axiosError.message;
         } else if (error instanceof Error) {
@@ -119,6 +128,21 @@ export const testController = {
     }
 
     try {
+      // Verify WhatsApp credentials are configured
+      if (!process.env.WHATSAPP_TOKEN) {
+        return res.status(500).json({
+          error: 'Failed to send test outbound message',
+          details: 'WhatsApp API token not configured. Please set WHATSAPP_TOKEN environment variable.'
+        });
+      }
+
+      if (!process.env.WHATSAPP_PHONE_ID) {
+        return res.status(500).json({
+          error: 'Failed to send test outbound message',
+          details: 'WhatsApp Phone ID not configured. Please set WHATSAPP_PHONE_ID environment variable.'
+        });
+      }
+
       // Send the message via WhatsApp service
       const provider = await whatsappService.sendMessage(normalized, message);
       const providerMessageId = provider?.messages?.[0]?.id;
@@ -154,12 +178,18 @@ export const testController = {
       if (error && typeof error === 'object') {
         const axiosError = error as any;
         
-        // Try to get detailed error from WhatsApp API response
+        // Check if this is an axios error with response data
         if (axiosError.response?.data) {
           const errorData = axiosError.response.data;
+          
+          // Handle WhatsApp API error format
           if (errorData.error?.message) {
             errorMessage = errorData.error.message;
             errorDetails = JSON.stringify(errorData.error);
+          } else if (typeof errorData === 'string') {
+            errorMessage = errorData;
+          } else if (errorData.message) {
+            errorMessage = errorData.message;
           } else {
             errorMessage = JSON.stringify(errorData);
           }
