@@ -275,6 +275,7 @@ export const messageRouterService = {
       timeout: 8000,
       headers: {
         'Content-Type': 'application/json',
+        'X-APP-KEY': app.apiKey,
         ...(signature ? { 'X-WhatsApp-Timestamp': timestamp, 'X-WhatsApp-Signature': signature } : {})
       }
     });
