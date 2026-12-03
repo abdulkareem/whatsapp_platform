@@ -85,6 +85,7 @@ test('routeIncomingMessage forwards payload for active app', async () => {
   let postedPayload: any;
   let signedBody = '';
   let signedHeaders: Record<string, string> = {};
+  const appApiKey = 'app-api-key';
   process.env.DOWNSTREAM_WEBHOOK_SECRET = 'test-secret-with-at-least-32-characters';
 
   (messageRouterService as unknown as { resolveRouteApp: (...args: any[]) => Promise<any> }).resolveRouteApp = async () => ({
@@ -93,6 +94,7 @@ test('routeIncomingMessage forwards payload for active app', async () => {
     app: {
       id: 3,
       keyword: 'ORDER',
+      apiKey: appApiKey,
       endpoint: 'https://partner.app/inbound',
       rateLimitRpm: 100,
       isActive: true,
@@ -118,6 +120,9 @@ test('routeIncomingMessage forwards payload for active app', async () => {
   await messageRouterService.routeIncomingMessage('12025550199', 'order create shipment', { messageId: 'mid1', messageTimestamp: '1760000000' });
 
   assert.equal(status, 'routed');
+  assert.equal(postedPayload.api_key, appApiKey);
+  assert.equal(postedPayload.from, '12025550199');
+  assert.equal(postedPayload.mobile, '12025550199');
   assert.equal(postedPayload.routeMode, 'keyword');
   assert.equal(postedPayload.keyword, 'ORDER');
   assert.equal(postedPayload.messageId, 'mid1');

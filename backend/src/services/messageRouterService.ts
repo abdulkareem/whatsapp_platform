@@ -235,6 +235,8 @@ export const messageRouterService = {
     }
 
     const payload = {
+      api_key: app.apiKey,
+      from: mobile,
       mobile,
       message,
       type: options.messageType ?? 'text',

@@ -187,6 +187,8 @@ Forwarded payload sent to the matched app endpoint:
 
 ```json
 {
+  "api_key": "<generated-app-api-key>",
+  "from": "12025550199",
   "mobile": "12025550199",
   "message": "order create shipment 7781",
   "keyword": "ORDER",

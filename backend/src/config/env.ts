@@ -148,7 +148,9 @@ const envSchema = z.object({
   RESEND_FROM_EMAIL: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   STRIPE_SECRET_KEY: z.string().optional(),
-  PLATFORM_BASE_URL: z.string().optional()
+  PLATFORM_BASE_URL: z.string().optional(),
+  DOWNSTREAM_WEBHOOK_SECRET: z.string().min(32).optional().or(z.literal('')),
+  PRIORITY_ROUTING_KEYWORDS: z.string().optional()
 });
 
 const parsed = envSchema.safeParse(rawEnv);
