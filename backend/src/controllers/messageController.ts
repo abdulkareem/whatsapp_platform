@@ -72,7 +72,11 @@ export const messageController = {
         direction: 'outgoing',
         app: appKeyword,
         status: 'sent',
-        providerMessageId
+        providerMessageId,
+        metadata: {
+          messageType: parsed.data.type ?? 'text',
+          sentAt: new Date().toISOString()
+        }
       }
     });
 
@@ -102,7 +106,23 @@ export const messageController = {
   },
 
   async getLogs(req: Request, res: Response) {
-    const logs = await prisma.messageLog.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
-    return res.status(200).json(logs);
+    const logs = await prisma.messageLog.findMany({ 
+      orderBy: { createdAt: 'desc' }, 
+      take: 200 
+    });
+    
+    const formattedLogs = logs.map(log => ({
+      id: log.id,
+      mobile: log.mobile,
+      message: log.message,
+      direction: log.direction,
+      app: log.app,
+      status: log.status,
+      providerMessageId: log.providerMessageId,
+      createdAt: log.createdAt,
+      metadata: log.metadata
+    }));
+    
+    return res.status(200).json(formattedLogs);
   }
 };

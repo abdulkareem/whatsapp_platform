@@ -186,7 +186,12 @@ export const messageRouterService = {
         message: message || routingText || '[location]',
         direction: 'incoming',
         app: app?.keyword ?? 'UNROUTED',
-        status
+        status,
+        metadata: {
+          messageId: options.messageId,
+          messageTimestamp: options.messageTimestamp,
+          messageType: options.messageType
+        }
       }
     });
 

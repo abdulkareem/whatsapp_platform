@@ -74,8 +74,7 @@ const normalizeMessages = (body: WhatsAppInboundPayload): NormalizedInboundMessa
     ) ?? []
   ) ?? [];
 
-  const topLevelMessages = body.messages ?? [];
-  const payloadMessages = [...nestedMessages, ...topLevelMessages];
+  const payloadMessages = nestedMessages;
 
   return payloadMessages.map((item) => {
     const normalized: NormalizedInboundMessage = {
