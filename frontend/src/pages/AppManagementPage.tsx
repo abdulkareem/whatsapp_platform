@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { AxiosError } from 'axios';
 import { api } from '../services/api';
 import { auth } from '../services/auth';
+import MessageTester from '../components/MessageTester';
 import type { AppRecord } from '../types/shared';
 
 interface AppFormState {
@@ -66,6 +67,8 @@ export default function AppManagementPage() {
   const [busyAppId, setBusyAppId] = useState<number | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [expandedAppId, setExpandedAppId] = useState<number | null>(null);
+  const [testerAppId, setTesterAppId] = useState<number | null>(null);
+  const [testerAppKeyword, setTesterAppKeyword] = useState<string | null>(null);
 
   const loadApps = async () => {
     const response = await api.get('/api/apps');
@@ -610,6 +613,15 @@ export default function AppManagementPage() {
                           ✓ Save Routing
                         </button>
                         <button
+                          onClick={() => {
+                            setTesterAppId(app.id);
+                            setTesterAppKeyword(app.keyword);
+                          }}
+                          className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition-all"
+                        >
+                          📨 Test Messages
+                        </button>
+                        <button
                           onClick={() => void toggleAppStatus(app, !app.isActive)}
                           disabled={busyAppId === app.id}
                           className={`px-6 py-2 font-semibold rounded-lg transition-all ${
@@ -643,6 +655,21 @@ export default function AppManagementPage() {
           )}
         </div>
       </div>
+
+      {/* Message Tester Modal */}
+      {testerAppId && (
+        <MessageTester
+          appId={testerAppId}
+          appKeyword={testerAppKeyword ?? undefined}
+          onTest={() => {
+            // Reload messages after test
+          }}
+          onClose={() => {
+            setTesterAppId(null);
+            setTesterAppKeyword(null);
+          }}
+        />
+      )}
     </div>
   );
 }

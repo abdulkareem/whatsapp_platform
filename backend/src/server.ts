@@ -14,6 +14,7 @@ import tenantRoutes from './routes/tenantRoutes';
 import workflowRoutes from './routes/workflowRoutes';
 import analyticsRoutes from './routes/analyticsRoutes';
 import billingRoutes from './routes/billingRoutes';
+import testRoutes from './routes/testRoutes';
 import { appEndpointController } from './controllers/appEndpointController';
 import authRoutes from './routes/authRoutes';
 import shopAuthRoutes from './routes/shopAuthRoutes';
@@ -79,6 +80,7 @@ app.get('/health', (_req, res) => {
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use('/webhook', webhookRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/test', testRoutes);
 app.post('/api/otp/send', authMiddleware, apiRateLimiter, messageController.sendOtp);
 app.use('/api/admin', adminRoutes);
 app.use('/api/auth', authRoutes);

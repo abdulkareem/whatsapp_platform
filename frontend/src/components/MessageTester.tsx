@@ -4,6 +4,8 @@ import { api } from '../services/api';
 interface MessageTesterProps {
   onTest: (direction: 'inbound' | 'outbound', message: string) => void;
   onClose: () => void;
+  appId?: number;
+  appKeyword?: string;
 }
 
 interface TestResult {
@@ -16,7 +18,7 @@ interface TestResult {
   timestamp: string;
 }
 
-export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
+export default function MessageTester({ onTest, onClose, appId, appKeyword }: MessageTesterProps) {
   const [inboundMessage, setInboundMessage] = useState('');
   const [outboundMessage, setOutboundMessage] = useState('');
   const [inboundPhone, setInboundPhone] = useState('+1234567890');
@@ -41,23 +43,35 @@ export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
     setLoading(true);
 
     try {
-      // Simulate inbound webhook from WhatsApp
-      const response = await api.post('/webhook', {
-        object: 'whatsapp_business_account',
-        entry: [{
-          changes: [{
-            value: {
-              messages: [{
-                id: `wamid.TEST_${Date.now()}`,
-                type: 'text',
-                from: inboundPhone.replace(/\D/g, ''),
-                text: { body: inboundMessage },
-                timestamp: Math.floor(Date.now() / 1000)
-              }]
-            }
+      let response;
+      
+      if (appId) {
+        // Use test endpoint when app ID is provided
+        response = await api.post('/api/test/inbound', {
+          appId,
+          mobile: inboundPhone,
+          countryCode: countryCode,
+          message: inboundMessage
+        });
+      } else {
+        // Legacy: Send direct webhook
+        response = await api.post('/webhook', {
+          object: 'whatsapp_business_account',
+          entry: [{
+            changes: [{
+              value: {
+                messages: [{
+                  id: `wamid.TEST_${Date.now()}`,
+                  type: 'text',
+                  from: inboundPhone.replace(/\D/g, ''),
+                  text: { body: inboundMessage },
+                  timestamp: Math.floor(Date.now() / 1000)
+                }]
+              }
+            }]
           }]
-        }]
-      });
+        });
+      }
 
       setResults((prev) =>
         prev.map((r) =>
@@ -107,13 +121,25 @@ export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
     setLoading(true);
 
     try {
-      // Send actual message via API
-      const response = await api.post('/api/messages/send', {
-        mobile: outboundPhone,
-        countryCode: countryCode,
-        message: outboundMessage,
-        type: 'text'
-      });
+      let response;
+      
+      if (appId) {
+        // Use test endpoint when app ID is provided
+        response = await api.post('/api/test/outbound', {
+          appId,
+          mobile: outboundPhone,
+          countryCode: countryCode,
+          message: outboundMessage
+        });
+      } else {
+        // Legacy: Send via authenticated API (requires X-APP-KEY header)
+        response = await api.post('/api/messages/send', {
+          mobile: outboundPhone,
+          countryCode: countryCode,
+          message: outboundMessage,
+          type: 'text'
+        });
+      }
 
       setResults((prev) =>
         prev.map((r) =>
@@ -152,8 +178,13 @@ export default function MessageTester({ onTest, onClose }: MessageTesterProps) {
       <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-screen overflow-y-auto">
         {/* Header */}
         <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
+          <h2 className="text-lg font-semibold flex items-center gap-2 flex-1">
             <span>📨</span> Message Tester & Debugger
+            {appKeyword && (
+              <span className="text-sm font-normal bg-blue-800 px-2 py-1 rounded ml-2">
+                App: {appKeyword}
+              </span>
+            )}
           </h2>
           <button
             onClick={onClose}
