@@ -347,18 +347,30 @@ export default function AppManagementPage() {
                 </div>
 
                 {/* Keyword */}
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-2">Keyword (Trigger)</label>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">
+                    🔑 Keyword (Message Routing Trigger) <span className="text-red-600">*</span>
+                  </label>
                   <input
                     type="text"
                     maxLength={24}
                     pattern="[A-Z0-9_]+"
                     value={form.keyword}
                     onChange={(e) => setForm({ ...form, keyword: e.target.value.toUpperCase().replace(/\s+/g, '') })}
-                    placeholder="ORDER, INVOICE, etc."
-                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase"
+                    placeholder="e.g., ORDER, INVOICE, HELP, SUPPORT"
+                    className="w-full px-4 py-2 border-2 border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase font-semibold text-lg"
                     required
                   />
+                  <div className="mt-3 p-3 bg-blue-50 border-l-4 border-blue-500 rounded text-sm text-slate-700">
+                    <p className="font-semibold mb-2">💡 How Keywords Work:</p>
+                    <ul className="space-y-1 text-xs">
+                      <li>• <strong>Message Routing:</strong> When someone messages with your keyword (e.g., "ORDER"), this app receives the message</li>
+                      <li>• <strong>Format:</strong> Uppercase letters, numbers, and underscores only (e.g., ORDER_STATUS, INV123)</li>
+                      <li>• <strong>Example:</strong> User sends "ORDER 12345" → Routed to app with keyword "ORDER"</li>
+                      <li>• <strong>Multi-word:</strong> Use underscores for multiple words (CUSTOMER_SUPPORT)</li>
+                      <li>• <strong>Unique:</strong> Each app should have a unique keyword to avoid conflicts</li>
+                    </ul>
+                  </div>
                 </div>
 
                 {/* Endpoint URL */}
@@ -510,6 +522,20 @@ export default function AppManagementPage() {
                   {/* Expanded Content */}
                   {isExpanded && (
                     <div className="border-t border-slate-200 p-6 space-y-6 bg-slate-50">
+                      {/* Keyword Information Section */}
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
+                          🔑 Keyword: <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-mono">{app.keyword}</span>
+                        </h4>
+                        <div className="bg-white p-4 rounded-lg border border-blue-200">
+                          <div className="text-sm text-slate-700 space-y-2">
+                            <p><strong>How it works:</strong> When a user sends a message starting with this keyword (e.g., "{app.keyword}"), the message is automatically routed to this app's endpoint.</p>
+                            <p className="text-xs text-slate-600"><strong>Example:</strong> User sends "{app.keyword} 12345" → Message forwarded to your webhook with the full message content.</p>
+                            <p className="text-xs text-slate-600"><strong>Configuration:</strong> This app {app.keywordRequired ? '✓ requires' : '✗ does not require'} messages to start with the keyword.</p>
+                          </div>
+                        </div>
+                      </div>
+
                       {/* API Key Section */}
                       <div>
                         <h4 className="text-sm font-bold text-slate-900 mb-3">API Key</h4>
