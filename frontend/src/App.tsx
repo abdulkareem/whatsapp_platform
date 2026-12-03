@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import DashboardPage from './pages/DashboardPage';
 import AppManagementPage from './pages/AppManagementPage';
 import MessageLogsPage from './pages/MessageLogsPage';
@@ -14,17 +14,16 @@ import ShopLoginPage from './pages/ShopLoginPage';
 import ShopDashboardPage from './pages/ShopDashboardPage';
 import LandingPage from './pages/LandingPage';
 import { shopAuth } from './services/shopAuth';
+import Sidebar from './components/Sidebar';
 
-const navItems = [
-  ['/dashboard', 'Gateway Health'],
-  ['/apps', 'App Management'],
-  ['/logs', 'Message Logs'],
-  ['/broadcast', 'Broadcast Tool'],
-  ['/otp', 'OTP Monitoring'],
-  ['/workflows', 'Workflows'],
-  ['/analytics', 'Analytics'],
-  ['/settings', 'Settings']
-] as const;
+const navItems: Array<{ icon: string; label: string; href: string }> = [
+  { icon: '📧', label: 'Inbox', href: '/dashboard' },
+  { icon: '📢', label: 'Broadcasts', href: '/broadcast' },
+  { icon: '⚡', label: 'Auto-Replies', href: '/apps' },
+  { icon: '📋', label: 'API Logs', href: '/logs' },
+  { icon: '👥', label: 'Contacts', href: '/workflows' },
+  { icon: '⚙️', label: 'Settings', href: '/settings' }
+];
 
 function AppLayout() {
   const navigate = useNavigate();
@@ -35,35 +34,21 @@ function AppLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="mx-auto grid max-w-7xl gap-6 p-6 md:grid-cols-[220px_1fr]">
-        <aside className="rounded-lg border bg-white p-4">
-          <h2 className="mb-4 text-lg font-semibold">WA Platform</h2>
-          <nav className="space-y-2">
-            {navItems.map(([to, label]) => (
-              <Link className="block rounded px-2 py-1 text-sm hover:bg-slate-100" key={to} to={to}>
-                {label}
-              </Link>
-            ))}
-          </nav>
-          <button className="mt-6 w-full rounded border px-2 py-1 text-sm" onClick={logout} type="button">
-            Logout
-          </button>
-        </aside>
-        <main>
-          <Routes>
-            <Route path="/" element={<Navigate replace to="/dashboard" />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/apps" element={<AppManagementPage />} />
-            <Route path="/logs" element={<MessageLogsPage />} />
-            <Route path="/broadcast" element={<BroadcastPage />} />
-            <Route path="/otp" element={<OtpMonitoringPage />} />
-            <Route path="/workflows" element={<WorkflowsPage />} />
-            <Route path="/analytics" element={<AnalyticsPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-          </Routes>
-        </main>
-      </div>
+    <div className="flex min-h-screen bg-gray-100 text-slate-900">
+      <Sidebar items={navItems} onLogout={logout} />
+      <main className="flex-1 overflow-auto">
+        <Routes>
+          <Route path="/" element={<Navigate replace to="/dashboard" />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/apps" element={<AppManagementPage />} />
+          <Route path="/logs" element={<MessageLogsPage />} />
+          <Route path="/broadcast" element={<BroadcastPage />} />
+          <Route path="/otp" element={<OtpMonitoringPage />} />
+          <Route path="/workflows" element={<WorkflowsPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Routes>
+      </main>
     </div>
   );
 }
