@@ -4,6 +4,7 @@ export interface AppRecord {
   keyword: string;
   endpoint: string;
   apiKey: string;
+  downstreamWebhookSecret: string;
   rateLimitRpm: number;
   isActive: boolean;
   sessionEnabled: boolean;

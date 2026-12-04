@@ -62,28 +62,29 @@ model User {
 }
 
 model App {
-  id                     Int            @id @default(autoincrement())
-  tenantId               Int?
-  name                   String
-  slug                   String?
-  keyword                String         @unique
-  endpoint               String
-  apiKey                 String         @unique
-  rateLimitRpm           Int            @default(100)
-  isActive               Boolean        @default(true)
-  sessionEnabled         Boolean        @default(true)
-  sessionTimeoutMinutes  Int            @default(15)
-  keywordRequired        Boolean        @default(true)
-  defaultApp             Boolean        @default(false)
-  fallbackMessage        String?
-  webhookPath            String?
-  createdAt              DateTime       @default(now())
-  updatedAt              DateTime       @updatedAt
-  conversations          Conversation[]
-  messages               MessageLog[]
-  tenant                 Tenant?        @relation(fields: [tenantId], references: [id], onDelete: SetNull)
-  workflows              Workflow[]
-  campaigns              Campaign[]
+  id                       Int            @id @default(autoincrement())
+  tenantId                 Int?
+  name                     String
+  slug                     String?
+  keyword                  String         @unique
+  endpoint                 String
+  apiKey                   String         @unique
+  downstreamWebhookSecret  String         @unique
+  rateLimitRpm             Int            @default(100)
+  isActive                 Boolean        @default(true)
+  sessionEnabled           Boolean        @default(true)
+  sessionTimeoutMinutes    Int            @default(15)
+  keywordRequired          Boolean        @default(true)
+  defaultApp               Boolean        @default(false)
+  fallbackMessage          String?
+  webhookPath              String?
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+  conversations            Conversation[]
+  messages                 MessageLog[]
+  tenant                   Tenant?        @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  workflows                Workflow[]
+  campaigns                Campaign[]
 
   @@unique([tenantId, slug])
 }

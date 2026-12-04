@@ -18,6 +18,8 @@ interface AppRoutingConfigInput {
 const normalizeEndpoint = (endpoint: string) => endpoint.trim();
 const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
+const generateSecret = (lengthBytes: number = 32) => crypto.randomBytes(lengthBytes).toString('hex');
+
 const resolveInternalWebhookUrl = () => {
   if (!env.WEBHOOK_BASE_URL) return null;
 
@@ -53,6 +55,7 @@ export const appService = {
       webhookPath: `/app/${slug}`,
       endpoint: normalizedEndpoint,
       apiKey: crypto.randomBytes(24).toString('hex'),
+      downstreamWebhookSecret: generateSecret(32),
       ...config
     };
 
@@ -84,7 +87,10 @@ export const appService = {
 
   rotateApiKey: async (id: number) => prisma.app.update({
     where: { id },
-    data: { apiKey: crypto.randomBytes(24).toString('hex') }
+    data: {
+      apiKey: crypto.randomBytes(24).toString('hex'),
+      downstreamWebhookSecret: generateSecret(32)
+    }
   }),
 
   updateStatus: async (id: number, isActive: boolean) => prisma.app.update({
