@@ -16,7 +16,6 @@ export default function AppConnectionDetails({
 
   const connectionDetails = {
     apiKey: app.apiKey,
-    downstreamWebhookSecret: app.downstreamWebhookSecret,
     apiEndpoint: `${gatewayBaseUrl}/api/apps/${app.id}`,
     webhookEndpoint: `${webhookBaseUrl}/webhook${app.webhookPath || `/app/${app.slug || `app-${app.id}`}`}`,
     webhookPath: app.webhookPath || `/app/${app.slug || `app-${app.id}`}`,
@@ -154,15 +153,6 @@ axios.post(url, data, { headers })
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-2">Downstream Webhook Secret (Signing)</label>
-            <ConfigField
-              label="Secret"
-              value={connectionDetails.downstreamWebhookSecret}
-              fieldId="downstreamSecret"
-            />
-          </div>
-
-          <div>
             <label className="text-xs font-semibold text-slate-700 block mb-2">Routing Keyword</label>
             <ConfigField
               label="Keyword"
@@ -185,7 +175,6 @@ axios.post(url, data, { headers })
               appName: app.name,
               keyword: app.keyword,
               apiKey: app.apiKey,
-              downstreamWebhookSecret: app.downstreamWebhookSecret,
               webhookUrl: connectionDetails.webhookEndpoint,
               apiEndpoint: connectionDetails.apiEndpoint,
               sessionEnabled: app.sessionEnabled,
@@ -205,7 +194,6 @@ axios.post(url, data, { headers })
                   appName: app.name,
                   keyword: app.keyword,
                   apiKey: app.apiKey,
-                  downstreamWebhookSecret: app.downstreamWebhookSecret,
                   webhookUrl: connectionDetails.webhookEndpoint,
                   apiEndpoint: connectionDetails.apiEndpoint,
                   sessionEnabled: app.sessionEnabled,
@@ -284,9 +272,9 @@ axios.post(url, data, { headers })
       {/* Required Headers */}
       <div>
         <h4 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
-          📡 Required HTTP Headers & Security
+          📡 Required HTTP Headers
         </h4>
-        <div className="bg-amber-50 border-l-4 border-amber-500 rounded p-4 text-sm text-slate-700 space-y-3">
+        <div className="bg-amber-50 border-l-4 border-amber-500 rounded p-4 text-sm text-slate-700 space-y-2">
           <div>
             <strong>Content-Type:</strong>
             <code className="bg-slate-200 px-2 py-1 rounded text-xs ml-2">application/json</code>
@@ -294,16 +282,10 @@ axios.post(url, data, { headers })
           <div>
             <strong>X-APP-KEY:</strong>
             <code className="bg-slate-200 px-2 py-1 rounded text-xs ml-2">{app.apiKey}</code>
-            <p className="text-xs text-slate-600 mt-1">Use this key when making requests TO the platform.</p>
           </div>
-          <div className="pt-2 border-t border-amber-200">
-            <strong>Webhook Signing:</strong>
-            <p className="text-xs text-slate-600 mt-1">
-              When the platform sends webhooks to your endpoint, it will include an <code className="bg-slate-200 px-1 rounded">X-Webhook-Signature</code> header. 
-              Verify this signature using your <strong>Downstream Webhook Secret</strong> to ensure authenticity:
-            </p>
-            <code className="bg-slate-200 px-2 py-1 rounded text-xs ml-2 block mt-2">{app.downstreamWebhookSecret}</code>
-          </div>
+          <p className="text-xs text-slate-600 mt-3">
+            All requests to your webhook endpoint must include the X-APP-KEY header with your API key for authentication.
+          </p>
         </div>
       </div>
 
