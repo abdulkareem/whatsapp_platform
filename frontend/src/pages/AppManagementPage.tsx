@@ -72,6 +72,8 @@ export default function AppManagementPage() {
   const [testerAppKeyword, setTesterAppKeyword] = useState<string | null>(null);
   const [testerAppApiKey, setTesterAppApiKey] = useState<string | null>(null);
   const [showConnectionDetails, setShowConnectionDetails] = useState<number | null>(null);
+  const [editingWebhookId, setEditingWebhookId] = useState<number | null>(null);
+  const [webhookDrafts, setWebhookDrafts] = useState<Record<number, string>>({});
 
   const gatewayBaseUrl = window.location.origin;
   const webhookBaseUrl = window.location.origin;
@@ -290,6 +292,49 @@ export default function AppManagementPage() {
         ...updates
       }
     }));
+  };
+
+  const updateWebhookEndpoint = async (app: AppRecord, newEndpoint: string) => {
+    setStatus(null);
+    setError(null);
+
+    const trimmedEndpoint = newEndpoint.trim();
+    if (!trimmedEndpoint) {
+      setError('Webhook endpoint cannot be empty.');
+      return;
+    }
+
+    setBusyAppId(app.id);
+
+    try {
+      const token = auth.getToken();
+      await api.patch(
+        `/api/apps/${app.id}/endpoint`,
+        { endpoint: trimmedEndpoint },
+        { headers: { 'X-ADMIN-TOKEN': token ?? '' } }
+      );
+
+      setStatus(`✅ Webhook endpoint updated for ${app.name}.`);
+      setEditingWebhookId(null);
+      setWebhookDrafts((current) => {
+        const updated = { ...current };
+        delete updated[app.id];
+        return updated;
+      });
+      await loadApps();
+    } catch (error) {
+      if (error instanceof AxiosError) {
+        const statusCode = error.response?.status;
+        if (statusCode === 401 || statusCode === 403) {
+          auth.clearToken();
+          setError('Admin session expired.');
+          return;
+        }
+      }
+      setError(`Failed to update webhook endpoint for ${app.name}.`);
+    } finally {
+      setBusyAppId(null);
+    }
   };
 
   return (
@@ -511,7 +556,7 @@ export default function AppManagementPage() {
                     className="p-6 cursor-pointer hover:bg-slate-50 flex items-center justify-between"
                     onClick={() => setExpandedAppId(isExpanded ? null : app.id)}
                   >
-                    <div className="flex-1">
+                      <div className="flex-1">
                       <div className="flex items-center gap-3 mb-2">
                         <div className={`w-3 h-3 rounded-full ${app.isActive ? 'bg-green-500' : 'bg-red-500'}`}></div>
                         <h3 className="text-xl font-bold text-slate-900">{app.name}</h3>
@@ -519,7 +564,57 @@ export default function AppManagementPage() {
                           {app.keyword}
                         </span>
                       </div>
-                      <p className="text-sm text-slate-600 font-mono">{app.endpoint}</p>
+                      <div className="flex items-center gap-2">
+                        {editingWebhookId === app.id ? (
+                          <div className="flex gap-2 w-full">
+                            <input
+                              type="text"
+                              value={webhookDrafts[app.id] ?? app.endpoint}
+                              onChange={(e) => setWebhookDrafts((current) => ({ ...current, [app.id]: e.target.value }))}
+                              placeholder="https://your-app.com/webhook"
+                              className="flex-1 px-3 py-1 text-sm font-mono border border-blue-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void updateWebhookEndpoint(app, webhookDrafts[app.id] ?? app.endpoint);
+                              }}
+                              disabled={busyAppId === app.id}
+                              className="px-3 py-1 bg-green-600 hover:bg-green-700 disabled:bg-slate-400 text-white text-xs font-semibold rounded transition-all"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingWebhookId(null);
+                                setWebhookDrafts((current) => {
+                                  const updated = { ...current };
+                                  delete updated[app.id];
+                                  return updated;
+                                });
+                              }}
+                              className="px-3 py-1 bg-slate-400 hover:bg-slate-500 text-white text-xs font-semibold rounded transition-all"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="text-sm text-slate-600 font-mono flex-1">{app.endpoint}</p>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingWebhookId(app.id);
+                                setWebhookDrafts((current) => ({ ...current, [app.id]: app.endpoint }));
+                              }}
+                              className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded transition-all"
+                            >
+                              ✏️ Edit
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                     <span className="text-2xl text-slate-400">{isExpanded ? '▼' : '▶'}</span>
                   </div>
