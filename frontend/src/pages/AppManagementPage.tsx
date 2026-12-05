@@ -311,7 +311,7 @@ export default function AppManagementPage() {
     try {
       const token = auth.getToken();
       await api.patch(
-        `/api/apps/${app.id}/endpoint`,
+        `/api/apps/${app.id}/config`,
         { endpoint: trimmedEndpoint },
         { headers: { 'X-ADMIN-TOKEN': token ?? '' } }
       );
@@ -330,6 +330,12 @@ export default function AppManagementPage() {
         if (statusCode === 401 || statusCode === 403) {
           auth.clearToken();
           setError('Admin session expired.');
+          return;
+        }
+        const backendError = error.response?.data?.error;
+        if (backendError) {
+          setError(backendError);
+          setBusyAppId(null);
           return;
         }
       }
@@ -364,7 +370,7 @@ export default function AppManagementPage() {
     try {
       const token = auth.getToken();
       await api.patch(
-        `/api/apps/${app.id}/keyword`,
+        `/api/apps/${app.id}/config`,
         { keyword: trimmedKeyword },
         { headers: { 'X-ADMIN-TOKEN': token ?? '' } }
       );
@@ -383,6 +389,12 @@ export default function AppManagementPage() {
         if (statusCode === 401 || statusCode === 403) {
           auth.clearToken();
           setError('Admin session expired.');
+          return;
+        }
+        const backendError = error.response?.data?.error;
+        if (backendError) {
+          setError(backendError);
+          setBusyAppId(null);
           return;
         }
       }

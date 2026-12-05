@@ -5,6 +5,7 @@ import { getFailedQueueJobs, getQueueStats } from '../queue/messageWorker';
 
 const validatePositiveInteger = (value: unknown) => Number.isInteger(value) && Number(value) > 0;
 
+const keywordPattern = /^[A-Z0-9_]+$/;
 
 const resolveInternalWebhookUrl = () => {
   if (!env.WEBHOOK_BASE_URL) return null;
@@ -109,6 +110,14 @@ export const appController = {
 
     if (updates.sessionTimeoutMinutes !== undefined && !validatePositiveInteger(updates.sessionTimeoutMinutes)) {
       return res.status(400).json({ error: 'sessionTimeoutMinutes must be a positive integer' });
+    }
+
+    const normalizedKeyword = updates.keyword?.trim();
+    if (normalizedKeyword) {
+      const upperKeyword = normalizedKeyword.toUpperCase();
+      if (!keywordPattern.test(upperKeyword)) {
+        return res.status(400).json({ error: 'Keyword must only contain uppercase letters, numbers, and underscores' });
+      }
     }
 
     const normalizedEndpoint = updates.endpoint?.trim();
