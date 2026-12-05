@@ -74,6 +74,8 @@ export default function AppManagementPage() {
   const [showConnectionDetails, setShowConnectionDetails] = useState<number | null>(null);
   const [editingWebhookId, setEditingWebhookId] = useState<number | null>(null);
   const [webhookDrafts, setWebhookDrafts] = useState<Record<number, string>>({});
+  const [editingKeywordId, setEditingKeywordId] = useState<number | null>(null);
+  const [keywordDrafts, setKeywordDrafts] = useState<Record<number, string>>({});
 
   const gatewayBaseUrl = window.location.origin;
   const webhookBaseUrl = window.location.origin;
@@ -337,6 +339,59 @@ export default function AppManagementPage() {
     }
   };
 
+  const updateKeyword = async (app: AppRecord, newKeyword: string) => {
+    setStatus(null);
+    setError(null);
+
+    const trimmedKeyword = newKeyword.trim().toUpperCase();
+    if (!trimmedKeyword) {
+      setError('Keyword cannot be empty.');
+      return;
+    }
+
+    if (!keywordPattern.test(trimmedKeyword)) {
+      setError('Keyword must only contain uppercase letters, numbers, and underscores.');
+      return;
+    }
+
+    if (trimmedKeyword === app.keyword) {
+      setError('New keyword must be different from the current keyword.');
+      return;
+    }
+
+    setBusyAppId(app.id);
+
+    try {
+      const token = auth.getToken();
+      await api.patch(
+        `/api/apps/${app.id}/keyword`,
+        { keyword: trimmedKeyword },
+        { headers: { 'X-ADMIN-TOKEN': token ?? '' } }
+      );
+
+      setStatus(`✅ Keyword updated for ${app.name}.`);
+      setEditingKeywordId(null);
+      setKeywordDrafts((current) => {
+        const updated = { ...current };
+        delete updated[app.id];
+        return updated;
+      });
+      await loadApps();
+    } catch (error) {
+      if (error instanceof AxiosError) {
+        const statusCode = error.response?.status;
+        if (statusCode === 401 || statusCode === 403) {
+          auth.clearToken();
+          setError('Admin session expired.');
+          return;
+        }
+      }
+      setError(`Failed to update keyword for ${app.name}.`);
+    } finally {
+      setBusyAppId(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
       <div className="max-w-7xl mx-auto">
@@ -560,9 +615,58 @@ export default function AppManagementPage() {
                       <div className="flex items-center gap-3 mb-2">
                         <div className={`w-3 h-3 rounded-full ${app.isActive ? 'bg-green-500' : 'bg-red-500'}`}></div>
                         <h3 className="text-xl font-bold text-slate-900">{app.name}</h3>
-                        <span className="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-semibold rounded-full">
-                          {app.keyword}
-                        </span>
+                        {editingKeywordId === app.id ? (
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={keywordDrafts[app.id] ?? app.keyword}
+                              onChange={(e) => setKeywordDrafts((current) => ({ ...current, [app.id]: e.target.value.toUpperCase() }))}
+                              placeholder="KEYWORD"
+                              maxLength={20}
+                              className="px-3 py-1 text-xs font-mono font-semibold border border-blue-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase"
+                            />
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void updateKeyword(app, keywordDrafts[app.id] ?? app.keyword);
+                              }}
+                              disabled={busyAppId === app.id}
+                              className="px-2 py-1 bg-green-600 hover:bg-green-700 disabled:bg-slate-400 text-white text-xs font-semibold rounded transition-all"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingKeywordId(null);
+                                setKeywordDrafts((current) => {
+                                  const updated = { ...current };
+                                  delete updated[app.id];
+                                  return updated;
+                                });
+                              }}
+                              className="px-2 py-1 bg-slate-400 hover:bg-slate-500 text-white text-xs font-semibold rounded transition-all"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <span className="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-semibold rounded-full">
+                              {app.keyword}
+                            </span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingKeywordId(app.id);
+                                setKeywordDrafts((current) => ({ ...current, [app.id]: app.keyword }));
+                              }}
+                              className="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded transition-all"
+                            >
+                              ✏️
+                            </button>
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         {editingWebhookId === app.id ? (
